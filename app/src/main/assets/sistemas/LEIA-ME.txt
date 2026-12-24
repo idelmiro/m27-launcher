@@ -1,0 +1,4 @@
+Ícones dos sistemas: libretro/retroarch-assets, tema XMB "monochrome"
+(https://github.com/libretro/retroarch-assets/tree/master/xmb/monochrome/png),
+licença Creative Commons Attribution 4.0 (CC BY 4.0), (c) projeto libretro e colaboradores.
+Arquivos renomeados para o nome da pasta do sistema no cartão (ex.: SNES.png).

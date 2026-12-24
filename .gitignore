@@ -1,0 +1,26 @@
+# Build
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+*.apk
+*.aab
+
+# Chaves de assinatura
+*.keystore
+*.jks
+
+# Gerados pelos scripts de tools/ (dados do cartão, ROMs, capas): nunca publicar
+backups/
+capas-cache/
+coleta/
+curadoria/
+firmware/
+fundos-cache/
+shots/
+*.img
+
+# Python
+__pycache__/
+*.pyc

@@ -1,0 +1,6 @@
+Fontes dos temas (Google Fonts, repositório github.com/google/fonts, pasta ofl/),
+todas sob a SIL Open Font License 1.1 (textos em OFL-*.txt):
+- Chakra Petch Bold ............ tema NEON//M27 (títulos)
+- Share Tech Mono .............. tema NEON//M27 (textos)
+- Pixelify Sans 400/700 ........ tema LUME (instâncias estáticas geradas da fonte variável com fontTools)
+- Manrope 600/800 .............. tema ORBE (instâncias estáticas geradas da fonte variável com fontTools)
