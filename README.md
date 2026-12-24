@@ -67,7 +67,7 @@ sudo tools/instalar-no-cartao.sh /dev/sdX
 sudo tools/instalar-no-cartao.sh /dev/sdX --adbd --sem-adb-rede
 ```
 
-São dois comandos: com `--adbd` ou `--sem-adb-rede` o script não instala o APK. O primeiro coloca o launcher em `/system/priv-app`, e ele passa a ser a tela inicial. O segundo liga o ADB por USB: o `adbd` é copiado do próprio cartão (ramdisk); nenhum arquivo do fabricante é distribuído aqui.
+São dois comandos: com `--adbd` ou `--sem-adb-rede` o script não instala o APK. O primeiro coloca o launcher em `/system/priv-app`, e ele passa a ser a tela inicial. O segundo liga o ADB por USB: o `adbd` é copiado do próprio cartão (ramdisk); o código-fonte deste repositório não inclui nenhum arquivo do fabricante.
 
 Para desativar de vez o menu de fábrica, com o console ligado no cabo:
 
@@ -99,7 +99,9 @@ Ou grave de volta a cópia do cartão original.
 
 ### Jogos, capas e artes
 
-Este repositório **não contém** ROMs, BIOS, saves, cores nem arquivos do fabricante. Coloque seus próprios jogos em `roms/<SISTEMA>/`, pelo cabo USB (MTP) ou com `adb push`.
+O código-fonte deste repositório **não contém** ROMs, BIOS, saves, cores nem arquivos do fabricante. Coloque seus próprios jogos em `roms/<SISTEMA>/`, pelo cabo USB (MTP) ou com `adb push`.
+
+A imagem de cartão pronta fica nas [Releases](https://github.com/idelmiro/m27-launcher/releases). Ela traz o firmware do fabricante e emuladores/cores de terceiros, que não são cobertos pela GPL-3.0: cada um segue sua própria licença. ROMs, BIOS e jogos continuam de fora.
 
 - `tools/capas.py` baixa capas do projeto libretro-thumbnails.
 - `tools/fundos.py` baixa artes de fundo da base pública do LaunchBox.
@@ -181,7 +183,7 @@ sudo tools/instalar-no-cartao.sh /dev/sdX
 sudo tools/instalar-no-cartao.sh /dev/sdX --adbd --sem-adb-rede
 ```
 
-These are two commands: with `--adbd` or `--sem-adb-rede` the script does not install the APK. The first places the launcher in `/system/priv-app`, where it becomes the home screen. The second enables USB ADB: `adbd` is copied from your own card (ramdisk); no vendor files are distributed here.
+These are two commands: with `--adbd` or `--sem-adb-rede` the script does not install the APK. The first places the launcher in `/system/priv-app`, where it becomes the home screen. The second enables USB ADB: `adbd` is copied from your own card (ramdisk); the source code in this repository includes no vendor files.
 
 To disable the stock menu for good, with the console connected by cable:
 
@@ -213,7 +215,9 @@ Or write back your original card copy.
 
 ### Games, box art and backgrounds
 
-This repository **does not contain** ROMs, BIOS, saves, cores or vendor files. Copy your own games into `roms/<SYSTEM>/`, over USB (MTP) or with `adb push`.
+The source code in this repository **does not contain** ROMs, BIOS, saves, cores or vendor files. Copy your own games into `roms/<SYSTEM>/`, over USB (MTP) or with `adb push`.
+
+The ready-made card image is in [Releases](https://github.com/idelmiro/m27-launcher/releases). It includes the vendor firmware and third-party emulators/cores, which are not covered by GPL-3.0: each follows its own license. ROMs, BIOS and games are still not included.
 
 - `tools/capas.py` downloads box art from libretro-thumbnails.
 - `tools/fundos.py` downloads background art from the public LaunchBox database.
