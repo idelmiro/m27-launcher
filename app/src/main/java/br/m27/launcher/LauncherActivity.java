@@ -69,12 +69,14 @@ public class LauncherActivity extends Activity implements LauncherView.Host {
         Diagnostics.installCrashLogger(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
                 | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        boolean temIdioma = L.carregar(prefs());   // antes de qualquer outra preferência ser gravada
         launcher = new GameLauncher(this);
         ensureTimeZone();
         collectionMode = prefs().getBoolean("colecao", true);
         // Reaplica a escolha dos LEDs (o GPIO volta ao padrão a cada boot).
         if (prefs().contains("leds_analogicos") && hasLeds()) applyLeds(prefs().getBoolean("leds_analogicos", true));
         view = new LauncherView(this, this);
+        if (!temIdioma) view.askLanguage();
         getWindow().setFormat(android.graphics.PixelFormat.OPAQUE);
         setContentView(view);
         view.requestFocus();
@@ -123,6 +125,7 @@ public class LauncherActivity extends Activity implements LauncherView.Host {
         wakeBacklight();   // por garantia: nunca deixar a luz apagada ao voltar
         poke();
         reload(true);
+        checkPreparo();
         // Depois de um jogo: o ajudante libera os estados novos em até 4 s; aí a aba Salvos é
         // relida e os arquivos entram no índice do MTP (aparecem no PC pelo cabo).
         handler.removeCallbacks(afterGame);
@@ -412,6 +415,38 @@ public class LauncherActivity extends Activity implements LauncherView.Host {
         return sys != null && sys.kind == Systems.Kind.RETRO;
     }
 
+    // ---- primeira vez
+
+    private static final String PREPARO_VISTO = "preparo_visto";
+
+    @Override
+    public void languageChosen() {
+        checkPreparo();
+    }
+
+    @Override
+    public void avisoClosed() {
+        prefs().edit().putBoolean(PREPARO_VISTO, true).apply();
+    }
+
+    /** Uma única vez, depois do idioma: como terminou a preparação do cartão da imagem pronta. */
+    private void checkPreparo() {
+        if (view.askingLanguage() || prefs().getBoolean(PREPARO_VISTO, false)) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final Preparo p = Preparo.ler();
+                if (p == null) return;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!prefs().getBoolean(PREPARO_VISTO, false)) view.showAviso(p);
+                    }
+                });
+            }
+        }, "m27-preparo").start();
+    }
+
     // ---- preferências (menu do START)
 
     private android.content.SharedPreferences prefs() {
@@ -637,7 +672,7 @@ public class LauncherActivity extends Activity implements LauncherView.Host {
         } catch (Throwable t) {
             Diagnostics.logError(this, "informações", t);
             List<String[]> l = new ArrayList<String[]>();
-            l.add(new String[]{"Erro", String.valueOf(t)});
+            l.add(new String[]{L.t("Erro"), String.valueOf(t)});
             return l;
         }
     }
@@ -649,7 +684,7 @@ public class LauncherActivity extends Activity implements LauncherView.Host {
             ((android.os.PowerManager) getSystemService(POWER_SERVICE)).reboot(null);
         } catch (Throwable t) {
             Diagnostics.logError(this, "reiniciar", t);
-            view.toast("Sem permissão para reiniciar: segure o botão de ligar.");
+            view.toast(L.t("Sem permissão para reiniciar: segure o botão de ligar."));
         }
     }
 
@@ -663,7 +698,7 @@ public class LauncherActivity extends Activity implements LauncherView.Host {
             startActivity(it);
         } catch (Throwable t) {
             Diagnostics.logError(this, "desligar", t);
-            view.toast("Sem permissão para desligar: segure o botão de ligar.");
+            view.toast(L.t("Sem permissão para desligar: segure o botão de ligar."));
         }
     }
 
@@ -681,7 +716,7 @@ public class LauncherActivity extends Activity implements LauncherView.Host {
     public void toggleCollection() {
         collectionMode = !collectionMode;
         prefs().edit().putBoolean("colecao", collectionMode).apply();
-        view.toast(collectionMode ? "Sistemas mostra só os jogos das coleções (" + colls.union().size() + ")" : "Sistemas mostra todos os jogos");
+        view.toast(collectionMode ? L.f("Sistemas mostra só os jogos das coleções (%d)", colls.union().size()) : L.t("Sistemas mostra todos os jogos"));
         reload();
     }
 
@@ -737,15 +772,15 @@ public class LauncherActivity extends Activity implements LauncherView.Host {
                                 return;
                             } catch (ActivityNotFoundException e) {
                                 Log.w(TAG, "emulador não encontrado", e);
-                                fail("Emulador não encontrado.");
+                                fail(L.t("Emulador não encontrado."));
                                 return;
                             } catch (SecurityException e) {
                                 Log.w(TAG, "sem permissão para abrir", e);
-                                fail("O emulador recusou abrir o jogo.");
+                                fail(L.t("O emulador recusou abrir o jogo."));
                                 return;
                             }
                         }
-                        fail(ferr != null ? ferr : "Não foi possível abrir o jogo.");
+                        fail(ferr != null ? ferr : L.t("Não foi possível abrir o jogo."));
                     }
                 });
             }

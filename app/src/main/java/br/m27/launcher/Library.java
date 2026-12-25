@@ -82,10 +82,10 @@ final class Library {
             File[] dirs = root.listFiles();
             if (diag.length() > 0) diag.append("   ");
             diag.append(root.getPath()).append(": ");
-            if (!root.exists()) diag.append("não existe");
-            else if (!root.canRead()) diag.append("sem permissão");
-            else if (dirs == null) diag.append("ilegível");
-            else diag.append(dirs.length).append(" pastas");
+            if (!root.exists()) diag.append(L.t("não existe"));
+            else if (!root.canRead()) diag.append(L.t("sem permissão"));
+            else if (dirs == null) diag.append(L.t("ilegível"));
+            else diag.append(L.f("%d pastas", dirs.length));
             if (dirs == null) continue;
             for (File dir : dirs) {
                 if (!dir.isDirectory()) continue;

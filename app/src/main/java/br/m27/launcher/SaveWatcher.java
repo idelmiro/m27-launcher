@@ -151,7 +151,7 @@ final class SaveWatcher {
                     main.post(new Runnable() {
                         @Override
                         public void run() {
-                            show("Jogo carregado", n > 0 ? "Espaço " + n : "", png);
+                            show(L.t("Jogo carregado"), n > 0 ? L.f("Espaço %d", n) : "", png);
                         }
                     });
                 }
@@ -180,7 +180,7 @@ final class SaveWatcher {
                             main.post(new Runnable() {
                                 @Override
                                 public void run() {
-                                    show("Jogo salvo", "Espaço " + n, png);
+                                    show(L.t("Jogo salvo"), L.f("Espaço %d", n), png);
                                 }
                             });
                         }

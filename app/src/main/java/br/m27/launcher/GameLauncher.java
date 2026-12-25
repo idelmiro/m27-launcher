@@ -49,7 +49,7 @@ final class GameLauncher {
     Intent prepare(Library.Game game, boolean autoLoad, boolean autoSave, boolean claro, int slot, boolean atalhos)
             throws Exception {
         Systems.Sys sys = Systems.forFolder(game.system);
-        if (sys == null) throw new Exception("Sistema sem emulador: " + game.system);
+        if (sys == null) throw new Exception(L.f("Sistema sem emulador: %s", game.system));
         Intent it = new Intent(Intent.ACTION_VIEW);
         switch (sys.kind) {
             case RETRO: {
@@ -98,7 +98,7 @@ final class GameLauncher {
         try {
             ctx.getPackageManager().getApplicationInfo(pkg, 0);
         } catch (PackageManager.NameNotFoundException e) {
-            throw new Exception("Emulador não instalado: " + pkg);
+            throw new Exception(L.f("Emulador não instalado: %s", pkg));
         }
     }
 
@@ -122,8 +122,8 @@ final class GameLauncher {
             if (alt[0].equals(coreFile) && new File(marks, alt[1]).isFile()) return dir + alt[1];
         }
         if (!marks.isDirectory()) return dir + coreFile;   // sem ajudante: tenta assim mesmo
-        throw new Exception("O emulador deste console ainda não está pronto no aparelho ("
-                + coreFile.replace("_libretro_android.so", "") + ")");
+        throw new Exception(L.f("O emulador deste console ainda não está pronto no aparelho (%s)",
+                coreFile.replace("_libretro_android.so", "")));
     }
 
     /**

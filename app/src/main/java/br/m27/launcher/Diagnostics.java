@@ -135,9 +135,9 @@ final class Diagnostics {
             String n = f.getName();
             if (n.length() == 0 || !Character.isDigit(n.charAt(0))) continue;
             String cmd = read(f.getPath() + "/cmdline");
-            if (cmd.endsWith("adbd") || cmd.contains("adbd\u0000")) return "rodando (pid " + n + ")";
+            if (cmd.endsWith("adbd") || cmd.contains("adbd\u0000")) return L.f("rodando (pid %s)", n);
         }
-        return "parado";
+        return L.t("parado");
     }
 
     /** Última saída de root(), para mostrar no aviso. */

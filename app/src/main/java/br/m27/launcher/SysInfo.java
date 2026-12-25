@@ -20,15 +20,15 @@ final class SysInfo {
     static List<String[]> lines(Context ctx, int battery, boolean charging, int games, int systems) {
         List<String[]> out = new ArrayList<String[]>();
         out.add(row("M27 Launcher", Diagnostics.version(ctx)));
-        out.add(row("Sistema", "Android " + Build.VERSION.RELEASE + " · kernel " + System.getProperty("os.version", "?")));
-        out.add(row("Processador", cpu()));
-        out.add(row("Memória", memory()));
-        out.add(row("Armazenamento", storage()));
-        out.add(row("Temperatura", temperature()));
-        out.add(row("Bateria", battery < 0 ? "?" : battery + "%" + (charging ? " · carregando" : "")));
-        out.add(row("Jogos", games + " jogos em " + systems + " consoles"));
-        out.add(row("Tempo ligado", duration(SystemClock.elapsedRealtime())));
-        out.add(row("ADB pela USB", Diagnostics.adbdPid() + " · USB " + Diagnostics.read("/sys/class/android_usb/android0/state").toLowerCase(Locale.ROOT)));
+        out.add(row(L.t("Sistema"), "Android " + Build.VERSION.RELEASE + " · kernel " + System.getProperty("os.version", "?")));
+        out.add(row(L.t("Processador"), cpu()));
+        out.add(row(L.t("Memória"), memory()));
+        out.add(row(L.t("Armazenamento"), storage()));
+        out.add(row(L.t("Temperatura"), temperature()));
+        out.add(row(L.t("Bateria"), battery < 0 ? "?" : battery + "%" + (charging ? " · " + L.t("carregando") : "")));
+        out.add(row(L.t("Jogos"), L.f("%s em %d consoles", L.jogos(games), systems)));
+        out.add(row(L.t("Tempo ligado"), duration(SystemClock.elapsedRealtime())));
+        out.add(row(L.t("ADB pela USB"), Diagnostics.adbdPid() + " · USB " + Diagnostics.read("/sys/class/android_usb/android0/state").toLowerCase(Locale.ROOT)));
         return out;
     }
 
@@ -48,7 +48,7 @@ final class SysInfo {
         } catch (Exception ignored) {
         }
         int n = Runtime.getRuntime().availableProcessors();
-        return (hw != null ? hw : "?") + " · " + n + (n == 1 ? " núcleo" : " núcleos");
+        return (hw != null ? hw : "?") + " · " + (n == 1 ? L.f("%d núcleo", n) : L.f("%d núcleos", n));
     }
 
     private static String memory() {
@@ -67,7 +67,7 @@ final class SysInfo {
         } catch (Exception ignored) {
         }
         if (total <= 0) return "?";
-        return (total - free) / 1024 + " MB em uso de " + total / 1024 + " MB";
+        return L.f("%d MB em uso de %d MB", (total - free) / 1024, total / 1024);
     }
 
     private static String storage() {
@@ -75,14 +75,10 @@ final class SysInfo {
             StatFs fs = new StatFs("/sdcard");
             long bs = fs.getBlockSize();
             long free = fs.getAvailableBlocks() * bs, total = fs.getBlockCount() * bs;
-            return gb(free) + " livres de " + gb(total);
+            return L.f("%s livres de %s", L.gb(free / 1e9), L.gb(total / 1e9));
         } catch (Exception e) {
             return "?";
         }
-    }
-
-    private static String gb(long b) {
-        return String.format(Locale.ROOT, "%.1f GB", b / 1e9).replace('.', ',');
     }
 
     private static String temperature() {
@@ -98,7 +94,7 @@ final class SysInfo {
                 }
             }
         }
-        return max < 0 ? "sem sensor" : String.format(Locale.ROOT, "%.0f °C", max);
+        return max < 0 ? L.t("sem sensor") : String.format(Locale.ROOT, "%.0f °C", max);
     }
 
     static String duration(long ms) {

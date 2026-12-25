@@ -81,6 +81,10 @@ final class LauncherView extends View {
         List<String[]> sysInfo();
         void reboot();
         void shutdown();
+        /** A pessoa escolheu o idioma na primeira vez. */
+        void languageChosen();
+        /** Fechou o aviso da preparação do cartão. */
+        void avisoClosed();
     }
 
     static final int PLAY = 0, RESUME = 1, FRESH = 2, SLOT_BASE = 10;
@@ -106,15 +110,14 @@ final class LauncherView extends View {
     // Itens do menu do START.
     private static final int M_INFO = 0, M_CONTROLS = 1, M_HOMESTYLE = 2, M_THEME = 3, M_FILTER = 4, M_BRIGHT = 5, M_VOLUME = 6,
             M_SCREEN = 7, M_CONTINUE = 8, M_HOTKEYS = 9, M_TRANSITION = 10, M_CLOCK = 11, M_RESCAN = 12, M_REBOOT = 13,
-            M_OFF = 14, M_LEDS = 15;
-    private static final int MENU_N = 16;
+            M_OFF = 14, M_LEDS = 15, M_LANG = 16;
     /** Submenus do START (ids acima dos itens). */
     private static final int G_LOOK = 100, G_GAMES = 101, G_SYS = 102, G_POWER = 103;
     private static final int[] MENU_MAIN = {M_VOLUME, M_BRIGHT, G_LOOK, G_GAMES, G_SYS, M_CONTROLS, G_POWER};
     private static final int[][] MENU_GROUPS = {
             {M_THEME, M_HOMESTYLE, M_TRANSITION},
             {M_CONTINUE, M_HOTKEYS, M_FILTER, M_RESCAN},
-            {M_LEDS, M_SCREEN, M_INFO},
+            {M_LANG, M_LEDS, M_SCREEN, M_INFO},
             {M_REBOOT, M_OFF},
     };
     private static final String[] GROUP_NAMES = {"Aparência", "Jogos", "Sistema", "Energia"};
@@ -604,7 +607,7 @@ final class LauncherView extends View {
             paint.setFakeBoldText(false);
             paint.setTextSize(14f);
             paint.setColor(text2);
-            String cnt = e.count + (e.count == 1 ? " jogo" : " jogos");
+            String cnt = L.jogos(e.count);
             c.drawText(cnt, x + (TILE - paint.measureText(cnt)) / 2f, y + TILE - 14f, paint);
             if (on) {
                 rect.set(x + 1.5f, y + 1.5f, x + TILE - 1.5f, y + TILE - 1.5f);
@@ -668,6 +671,8 @@ final class LauncherView extends View {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (busy || opening != null) return true;
+        if (perguntaIdioma) return langKey(keyCode);
+        if (aviso != null) return avisoKey(keyCode);
         if (kbOpen) return kbKey(keyCode);
         if (popup != P_NONE) return popKey(keyCode);
         if (menuOpen) return menuKey(keyCode);
@@ -770,7 +775,7 @@ final class LauncherView extends View {
         }
         if (tab == TAB_COLL && openColl == null) {
             if (sel[tab] >= collList.size()) {
-                openKeyboard(K_CREATE, "Nome da nova coleção", "", null, null);
+                openKeyboard(K_CREATE, L.t("Nome da nova coleção"), "", null, null);
                 return;
             }
             openCollection(collList.get(sel[tab]));
@@ -817,9 +822,9 @@ final class LauncherView extends View {
             return;
         }
         if (!host.isRetro(g)) {
-            toast("Este emulador tem o próprio menu de estados.");
+            toast(L.t("Este emulador tem o próprio menu de estados."));
         } else if (!RetroConfig.hasAuto(g.path)) {
-            toast("Nenhum estado para retomar ainda.");
+            toast(L.t("Nenhum estado para retomar ainda."));
         } else {
             host.launch(g, RESUME);
         }
@@ -830,7 +835,7 @@ final class LauncherView extends View {
         Library.Game g = selected();
         if (g == null) return;
         boolean fav = host.store().toggleFavorite(g);
-        toast(fav ? "Adicionado aos favoritos" : "Removido dos favoritos");
+        toast(fav ? L.t("Adicionado aos favoritos") : L.t("Removido dos favoritos"));
         clamp();
         invalidate();
     }
@@ -887,41 +892,41 @@ final class LauncherView extends View {
     private void openGameMenu(Library.Game g) {
         popStart(P_GAME, g.name);
         popGame = g;
-        popAdd("Adicionar à coleção…", A_ADD_MENU);
-        if (tab == TAB_COLL && openColl != null) popAdd("Remover de \u201c" + openColl.name + "\u201d", A_REMOVE);
-        popAdd(host.store().isFavorite(g.path) ? "Tirar dos favoritos" : "Adicionar aos favoritos", A_FAV);
+        popAdd(L.t("Adicionar à coleção…"), A_ADD_MENU);
+        if (tab == TAB_COLL && openColl != null) popAdd(L.f("Remover de “%s”", openColl.name), A_REMOVE);
+        popAdd(host.store().isFavorite(g.path) ? L.t("Tirar dos favoritos") : L.t("Adicionar aos favoritos"), A_FAV);
         if (tab == TAB_SYSTEMS && openSystem != null) {
-            popAdd("Ordenar por: " + ORDENS[host.ordem()] + "  \u203a  " + ORDENS[(host.ordem() + 1) % ORDENS.length], A_SORT);
+            popAdd(L.f("Ordenar por: %s  ›  %s", L.t(ORDENS[host.ordem()]), L.t(ORDENS[(host.ordem() + 1) % ORDENS.length])), A_SORT);
         }
         invalidate();
     }
 
     private void openAddMenu(Library.Game g) {
-        popStart(P_ADD, "Adicionar a uma coleção");
+        popStart(P_ADD, L.t("Adicionar a uma coleção"));
         popGame = g;
         popColls = host.collections();
         for (int i = 0; i < popColls.size(); i++) {
             Collection c = popColls.get(i);
             popAdd((c.contains(g) ? "\u2713 " : "") + c.name, A_TOGGLE + i);
         }
-        popAdd("+ Nova coleção…", A_NEW);
+        popAdd(L.t("+ Nova coleção…"), A_NEW);
         invalidate();
     }
 
     private void openCollMenu(Collection c) {
         popStart(P_COLL, c.name);
         popColl = c;
-        popAdd("Abrir", A_OPEN);
-        popAdd(host.isPinned(c) ? "Desafixar do topo" : "Fixar no topo", A_PIN);
+        popAdd(L.t("Abrir"), A_OPEN);
+        popAdd(host.isPinned(c) ? L.t("Desafixar do topo") : L.t("Fixar no topo"), A_PIN);
         if (host.isPinned(c)) {
             int at = collList.indexOf(c);
             boolean prevPinned = at > 0 && host.isPinned(collList.get(at - 1));
             boolean nextPinned = at >= 0 && at + 1 < collList.size() && host.isPinned(collList.get(at + 1));
-            if (prevPinned) popAdd("Subir na ordem", A_PIN_UP);
-            if (nextPinned) popAdd("Descer na ordem", A_PIN_DOWN);
+            if (prevPinned) popAdd(L.t("Subir na ordem"), A_PIN_UP);
+            if (nextPinned) popAdd(L.t("Descer na ordem"), A_PIN_DOWN);
         }
-        popAdd("Renomear", A_RENAME);
-        popAdd("Apagar coleção", A_DELETE);
+        popAdd(L.t("Renomear"), A_RENAME);
+        popAdd(L.t("Apagar coleção"), A_DELETE);
         invalidate();
     }
 
@@ -971,21 +976,21 @@ final class LauncherView extends View {
             case A_REMOVE:
                 popup = P_NONE;
                 if (host.removeFromCollection(openColl, g)) {
-                    toast("Removido de \u201c" + openColl.name + "\u201d");
+                    toast(L.f("Removido de “%s”", openColl.name));
                     collGames = host.gamesOf(openColl);
                     clamp();
                 } else {
-                    toast("Não consegui salvar a coleção.");
+                    toast(L.t("Não consegui salvar a coleção."));
                 }
                 return;
             case A_FAV:
                 popup = P_NONE;
-                toast(host.store().toggleFavorite(g) ? "Adicionado aos favoritos" : "Removido dos favoritos");
+                toast(host.store().toggleFavorite(g) ? L.t("Adicionado aos favoritos") : L.t("Removido dos favoritos"));
                 clamp();
                 return;
             case A_NEW:
                 popup = P_NONE;
-                openKeyboard(K_CREATE_ADD, "Nome da nova coleção", "", g, null);
+                openKeyboard(K_CREATE_ADD, L.t("Nome da nova coleção"), "", g, null);
                 return;
             case A_OPEN:
                 popup = P_NONE;
@@ -998,7 +1003,7 @@ final class LauncherView extends View {
                 sel[tab] = 0;
                 top[tab] = 0;
                 clamp();
-                toast("Ordenado por " + ORDENS[host.ordem()].toLowerCase(Locale.getDefault()));
+                toast(L.f("Ordenado por %s", L.t(ORDENS[host.ordem()]).toLowerCase(L.locale())));
                 return;
             }
             case A_PIN_UP:
@@ -1020,12 +1025,12 @@ final class LauncherView extends View {
                 int at = collList.indexOf(pc);
                 if (at >= 0) sel[TAB_COLL] = at;
                 clamp();
-                toast(on ? "\u201c" + pc.name + "\u201d fixada no topo" : "\u201c" + pc.name + "\u201d desafixada");
+                toast(on ? L.f("“%s” fixada no topo", pc.name) : L.f("“%s” desafixada", pc.name));
                 return;
             }
             case A_RENAME:
                 popup = P_NONE;
-                openKeyboard(K_RENAME, "Novo nome da coleção", popColl.name, null, popColl);
+                openKeyboard(K_RENAME, L.t("Novo nome da coleção"), popColl.name, null, popColl);
                 return;
             case A_DELETE:
                 if (!popConfirming()) {
@@ -1035,11 +1040,11 @@ final class LauncherView extends View {
                 }
                 popup = P_NONE;
                 if (host.deleteCollection(popColl)) {
-                    toast("Coleção \u201c" + popColl.name + "\u201d apagada (cópia em colecoes/.apagadas)");
+                    toast(L.f("Coleção “%s” apagada (cópia em colecoes/.apagadas)", popColl.name));
                     collList = host.collections();
                     clamp();
                 } else {
-                    toast("Não consegui apagar a coleção.");
+                    toast(L.t("Não consegui apagar a coleção."));
                 }
                 return;
             default:
@@ -1048,8 +1053,8 @@ final class LauncherView extends View {
                     popup = P_NONE;
                     boolean had = c.contains(g);
                     boolean ok = had ? host.removeFromCollection(c, g) : host.addToCollection(c, g);
-                    if (!ok) toast("Não consegui salvar a coleção.");
-                    else toast((had ? "Removido de \u201c" : "Adicionado a \u201c") + c.name + "\u201d");
+                    if (!ok) toast(L.t("Não consegui salvar a coleção."));
+                    else toast(had ? L.f("Removido de “%s”", c.name) : L.f("Adicionado a “%s”", c.name));
                     if (openColl != null) collGames = host.gamesOf(openColl);
                     collList = host.collections();
                     clamp();
@@ -1071,6 +1076,11 @@ final class LauncherView extends View {
         kbCol = 0;
         kbUpper = initial.length() == 0;
         invalidate();
+    }
+
+    /** O teclado em espanhol tem ñ no lugar do ç. */
+    private static String kbRowKeys(int row) {
+        return L.idioma() == L.ES ? KB_ROWS[row].replace('ç', 'ñ') : KB_ROWS[row];
     }
 
     private int kbCols(int row) {
@@ -1098,7 +1108,7 @@ final class LauncherView extends View {
             case KeyEvent.KEYCODE_BUTTON_A:
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
-                if (kbRow < KB_ROWS.length) kbType(KB_ROWS[kbRow].charAt(kbCol));
+                if (kbRow < KB_ROWS.length) kbType(kbRowKeys(kbRow).charAt(kbCol));
                 else if (kbCol == 0) kbUpper = !kbUpper;
                 else if (kbCol == 1) kbType(' ');
                 else if (kbCol == 2) kbBackspace();
@@ -1146,28 +1156,28 @@ final class LauncherView extends View {
     private void kbConfirm() {
         String name = CollectionStore.clean(kbText.toString());
         if (name.length() == 0) {
-            toast("Digite um nome para a coleção.");
+            toast(L.t("Digite um nome para a coleção."));
             return;
         }
         Collection result;
         if (kbPurpose == K_RENAME) {
             result = host.renameCollection(kbColl, name);
             if (result == null) {
-                toast("Já existe uma coleção com esse nome.");
+                toast(L.t("Já existe uma coleção com esse nome."));
                 return;
             }
-            toast("Coleção renomeada para \u201c" + result.name + "\u201d");
+            toast(L.f("Coleção renomeada para “%s”", result.name));
         } else {
             result = host.createCollection(name);
             if (result == null) {
-                toast("Já existe uma coleção com esse nome.");
+                toast(L.t("Já existe uma coleção com esse nome."));
                 return;
             }
             if (kbPurpose == K_CREATE_ADD && kbGame != null) {
                 host.addToCollection(result, kbGame);
-                toast("Coleção \u201c" + result.name + "\u201d criada com " + kbGame.name);
+                toast(L.f("Coleção “%s” criada com %s", result.name, kbGame.name));
             } else {
-                toast("Coleção \u201c" + result.name + "\u201d criada. Use R2 sobre um jogo para adicionar.");
+                toast(L.f("Coleção “%s” criada. Use R2 sobre um jogo para adicionar.", result.name));
             }
         }
         kbOpen = false;
@@ -1177,6 +1187,126 @@ final class LauncherView extends View {
         }
         if (openColl != null && kbColl == openColl) openColl = result;
         clamp();
+    }
+
+    // ---- primeira vez: idioma e resultado da preparação do cartão
+
+    private boolean perguntaIdioma;
+    private int langSel;
+    private Preparo aviso;
+
+    void askLanguage() {
+        perguntaIdioma = true;
+        langSel = L.idioma();
+        invalidate();
+    }
+
+    boolean askingLanguage() {
+        return perguntaIdioma;
+    }
+
+    void showAviso(Preparo p) {
+        aviso = p;
+        invalidate();
+    }
+
+    private boolean langKey(int keyCode) {
+        int n = L.NOMES.length;
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+                langSel = (langSel + n - 1) % n;
+                break;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                langSel = (langSel + 1) % n;
+                break;
+            case KeyEvent.KEYCODE_BUTTON_A:
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+                L.escolher(getContext(), langSel);
+                perguntaIdioma = false;
+                host.languageChosen();
+                break;
+            default:
+                return true;
+        }
+        invalidate();
+        return true;
+    }
+
+    private boolean avisoKey(int keyCode) {
+        if (keyCode == KeyEvent.KEYCODE_BUTTON_A || keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+            aviso = null;
+            host.avisoClosed();
+            invalidate();
+        }
+        return true;
+    }
+
+    /** Pergunta do idioma: o título sai nos três, porque ainda não se sabe qual a pessoa lê. */
+    private void drawLanguage(Canvas c) {
+        float cw = 560f, rowH = 64f, chh = 150f + L.NOMES.length * rowH;
+        float x0 = (W - cw) / 2f, y0 = (H - 44f - chh) / 2f;
+        rect.set(x0, y0, x0 + cw, y0 + chh);
+        paint.setColor(panel);
+        shape(c, rect, 18f, 18f, paint);
+        paint.setFakeBoldText(true);
+        paint.setTextSize(26f);
+        paint.setColor(text);
+        String title = "Escolha o idioma";
+        c.drawText(title, (W - paint.measureText(title)) / 2f, y0 + 54f, paint);
+        paint.setFakeBoldText(false);
+        paint.setTextSize(18f);
+        paint.setColor(text2);
+        String sub = "Choose your language  ·  Elige el idioma";
+        c.drawText(sub, (W - paint.measureText(sub)) / 2f, y0 + 88f, paint);
+        float y = y0 + 122f;
+        for (int i = 0; i < L.NOMES.length; i++) {
+            boolean on = i == langSel;
+            if (on) {
+                rect.set(x0 + 28f, y, x0 + cw - 28f, y + rowH - 8f);
+                selRow(c, rect, 12f);
+            }
+            paint.setFakeBoldText(on);
+            paint.setTextSize(24f);
+            paint.setColor(on ? accent : rowText);
+            c.drawText(L.NOMES[i], (W - paint.measureText(L.NOMES[i])) / 2f, y + 37f, paint);
+            y += rowH;
+        }
+        paint.setFakeBoldText(false);
+    }
+
+    private void drawAviso(Canvas c) {
+        paint.setColor(th.scrim);
+        c.drawRect(0f, 0f, W, H - 44f, paint);
+        String title, body;
+        if (aviso.falhou) {
+            title = L.t("O cartão não foi preparado por completo");
+            body = L.f("O console funciona, mas a área de jogos ficou pequena (cerca de %s). Recomendamos gravar o cartão de novo.", L.gb(0.5));
+        } else {
+            title = aviso.areaMb > 0 ? L.f("Cartão pronto: %s", L.gb(aviso.areaMb * 1048576.0 / 1e9)) : L.t("Cartão pronto");
+            body = L.t("É o espaço para os seus jogos. Já pode copiá-los e jogar.");
+        }
+        body = body.replace(" GB", "\u00a0GB");   // não separa o número da unidade
+        float cw = 640f;
+        paint.setTextSize(20f);
+        List<String> lines = wrap(body, cw - 72f, 4);
+        float chh = 112f + lines.size() * 30f;
+        float x0 = (W - cw) / 2f, y0 = (H - 44f - chh) / 2f;
+        rect.set(x0, y0, x0 + cw, y0 + chh);
+        paint.setColor(panel);
+        shape(c, rect, 18f, 18f, paint);
+        paint.setFakeBoldText(true);
+        paint.setTextSize(26f);
+        paint.setColor(accent);
+        c.drawText(ellipsize(title, cw - 72f), x0 + 36f, y0 + 56f, paint);
+        paint.setFakeBoldText(false);
+        paint.setTextSize(20f);
+        paint.setColor(text);
+        float y = y0 + 98f;
+        for (String l : lines) {
+            c.drawText(l, x0 + 36f, y, paint);
+            y += 30f;
+        }
     }
 
     // ---- espaços de salvamento (aba Salvos)
@@ -1232,7 +1362,7 @@ final class LauncherView extends View {
                 if (deleteArmed == slotSel && SystemClock.uptimeMillis() < deleteUntil) {
                     RetroConfig.deleteSlot(g.path, num);
                     deleteArmed = -1;
-                    toast("Espaço " + num + " apagado");
+                    toast(L.f("Espaço %d apagado", num));
                     thumbs.evictAll();
                     if (slotSel >= n - 1) slotSel = Math.max(0, n - 2);
                     scanSaved();
@@ -1240,7 +1370,7 @@ final class LauncherView extends View {
                 } else {
                     deleteArmed = slotSel;
                     deleteUntil = SystemClock.uptimeMillis() + 3000;
-                    toast("Aperte X de novo para apagar o espaço " + num);
+                    toast(L.f("Aperte X de novo para apagar o espaço %d", num));
                 }
                 break;
             case KeyEvent.KEYCODE_BUTTON_B:
@@ -1320,9 +1450,9 @@ final class LauncherView extends View {
                         FUSOS[clockVal[5]][0]);
                 if (ok) {
                     clock.setTimeZone(java.util.TimeZone.getDefault());
-                    toast("Relógio acertado: " + clock.format(new java.util.Date()));
+                    toast(L.f("Relógio acertado: %s", clock.format(new java.util.Date())));
                 } else {
-                    toast("Não consegui acertar o relógio.");
+                    toast(L.t("Não consegui acertar o relógio."));
                 }
                 break;
             case KeyEvent.KEYCODE_BUTTON_B:
@@ -1350,9 +1480,9 @@ final class LauncherView extends View {
         paint.setTextSize(19f);
         paint.setFakeBoldText(true);
         paint.setColor(text);
-        c.drawText("Data e hora", x0 + 28f, y0 + 40f, paint);
+        c.drawText(L.t("Data e hora"), x0 + 28f, y0 + 40f, paint);
         paint.setFakeBoldText(false);
-        String[] labels = {"Dia", "Mês", "Ano", "Hora", "Min"};
+        String[] labels = {L.t("Dia"), L.t("Mês"), L.t("Ano"), L.t("Hora"), L.t("Min")};
         String[] vals = {two(clockVal[0]), two(clockVal[1]), String.valueOf(clockVal[2]), two(clockVal[3]), two(clockVal[4])};
         float[] widths = {78f, 78f, 116f, 78f, 78f};
         float total = 0f;
@@ -1393,14 +1523,14 @@ final class LauncherView extends View {
         }
         paint.setTextSize(19f);
         paint.setColor(tzOn ? text : rowText);
-        c.drawText("Fuso horário", x0 + 46f, y0 + 225f, paint);
+        c.drawText(L.t("Fuso horário"), x0 + 46f, y0 + 225f, paint);
         String tz = "‹  " + FUSOS[clockVal[5]][1] + "  ›";
         paint.setTextSize(17f);
         paint.setColor(tzOn ? accent : text2);
         c.drawText(tz, x0 + cw - 46f - paint.measureText(tz), y0 + 225f, paint);
         paint.setTextSize(15f);
         paint.setColor(text2);
-        String hint = "Sem bateria de relógio: depois de desligado, a hora volta de onde parou.";
+        String hint = L.t("Sem bateria de relógio: depois de desligado, a hora volta de onde parou.");
         c.drawText(hint, x0 + (cw - paint.measureText(hint)) / 2f, y0 + 276f, paint);
     }
 
@@ -1530,6 +1660,9 @@ final class LauncherView extends View {
             case M_HOTKEYS:
                 host.setAtalhos(!host.atalhos());
                 break;
+            case M_LANG:
+                L.escolher(getContext(), (L.idioma() + (d == 0 ? 1 : d) + L.NOMES.length) % L.NOMES.length);
+                break;
             case M_LEDS:
                 host.setLeds(!host.leds());
                 break;
@@ -1567,7 +1700,7 @@ final class LauncherView extends View {
             case M_RESCAN:
                 menuOpen = false;
                 host.rescan();
-                toast("Procurando jogos…");
+                toast(L.t("Procurando jogos…"));
                 break;
             case M_REBOOT:
             case M_OFF:
@@ -1593,26 +1726,27 @@ final class LauncherView extends View {
 
     private String[] menuItem(int i) {
         switch (i) {
-            case M_INFO: return new String[]{"Informações do sistema", ""};
-            case M_CONTROLS: return new String[]{"Controles", ""};
-            case M_HOMESTYLE: return new String[]{"Estilo do Início", destaque ? "‹  Destaque  ›" : "‹  Fileira  ›"};
-            case M_SCREEN: return new String[]{"Apagar a tela parado", host.apagarMin() == 0 ? "‹  Nunca  ›" : "‹  " + host.apagarMin() + " min  ›"};
-            case M_THEME: return new String[]{"Tema", "‹  " + Theme.NOMES[host.tema()] + "  ›"};
-            case M_FILTER: return new String[]{"Sistemas mostra", host.filter() != null ? "Só as coleções" : "Todos os jogos"};
-            case M_BRIGHT: return new String[]{"Brilho", "‹  " + host.brightness() + " de 10  ›"};
-            case M_VOLUME: return new String[]{"Volume", "‹  " + host.volume() + " de " + host.volumeMax() + "  ›"};
-            case M_CONTINUE: return new String[]{"Continuar de onde parou", host.continuar() ? "Ligado" : "Desligado"};
-            case M_HOTKEYS: return new String[]{"Atalhos de save no jogo", host.atalhos() ? "Ligado" : "Desligado"};
-            case M_LEDS: return new String[]{"LEDs dos analógicos", host.leds() ? "Ligados" : "Desligados"};
-            case M_TRANSITION: return new String[]{"Transição", host.transicao() == 0 ? "Capa" : "Tela escura"};
-            case M_CLOCK: return new String[]{"Data e hora", new SimpleDateFormat("dd/MM/yyyy  HH:mm", Locale.getDefault()).format(new java.util.Date())};
-            case M_RESCAN: return new String[]{"Atualizar jogos", ""};
-            case M_REBOOT: return new String[]{confirmed(i) ? "Aperte A de novo para reiniciar" : "Reiniciar", ""};
-            case M_OFF: return new String[]{confirmed(i) ? "Aperte A de novo para desligar" : "Desligar", ""};
-            case G_LOOK: return new String[]{"Aparência", Theme.NOMES[host.tema()] + "  ›"};
-            case G_GAMES: return new String[]{"Jogos", (host.continuar() ? "Continuar ligado" : "Continuar desligado") + "  ›"};
-            case G_SYS: return new String[]{"Sistema", "›"};
-            case G_POWER: return new String[]{"Energia", (battery >= 0 ? "Bateria " + battery + "%" : "") + "  ›"};
+            case M_INFO: return new String[]{L.t("Informações do sistema"), ""};
+            case M_CONTROLS: return new String[]{L.t("Controles"), ""};
+            case M_HOMESTYLE: return new String[]{L.t("Estilo do Início"), "‹  " + L.t(destaque ? "Destaque" : "Fileira") + "  ›"};
+            case M_SCREEN: return new String[]{L.t("Apagar a tela parado"), "‹  " + menuShort(i) + "  ›"};
+            case M_THEME: return new String[]{L.t("Tema"), "‹  " + L.t(Theme.NOMES[host.tema()]) + "  ›"};
+            case M_FILTER: return new String[]{L.t("Sistemas mostra"), host.filter() != null ? L.t("Só as coleções") : L.t("Todos os jogos")};
+            case M_BRIGHT: return new String[]{L.t("Brilho"), "‹  " + L.f("%d de %d", host.brightness(), 10) + "  ›"};
+            case M_VOLUME: return new String[]{L.t("Volume"), "‹  " + L.f("%d de %d", host.volume(), host.volumeMax()) + "  ›"};
+            case M_CONTINUE: return new String[]{L.t("Continuar de onde parou"), host.continuar() ? L.t("Ligado") : L.t("Desligado")};
+            case M_HOTKEYS: return new String[]{L.t("Atalhos de save no jogo"), host.atalhos() ? L.t("Ligado") : L.t("Desligado")};
+            case M_LANG: return new String[]{L.t("Idioma"), "‹  " + L.NOMES[L.idioma()] + "  ›"};
+            case M_LEDS: return new String[]{L.t("LEDs dos analógicos"), host.leds() ? L.t("Ligados") : L.t("Desligados")};
+            case M_TRANSITION: return new String[]{L.t("Transição"), host.transicao() == 0 ? L.t("Capa") : L.t("Tela escura")};
+            case M_CLOCK: return new String[]{L.t("Data e hora"), new SimpleDateFormat("dd/MM/yyyy  HH:mm", Locale.getDefault()).format(new java.util.Date())};
+            case M_RESCAN: return new String[]{L.t("Atualizar jogos"), ""};
+            case M_REBOOT: return new String[]{confirmed(i) ? L.t("Aperte A de novo para reiniciar") : L.t("Reiniciar"), ""};
+            case M_OFF: return new String[]{confirmed(i) ? L.t("Aperte A de novo para desligar") : L.t("Desligar"), ""};
+            case G_LOOK: return new String[]{L.t("Aparência"), L.t(Theme.NOMES[host.tema()]) + "  ›"};
+            case G_GAMES: return new String[]{L.t("Jogos"), (host.continuar() ? L.t("Continuar ligado") : L.t("Continuar desligado")) + "  ›"};
+            case G_SYS: return new String[]{L.t("Sistema"), "›"};
+            case G_POWER: return new String[]{L.t("Energia"), (battery >= 0 ? L.t("Bateria") + " " + battery + "%" : "") + "  ›"};
             default: return new String[]{"", ""};
         }
     }
@@ -1640,12 +1774,19 @@ final class LauncherView extends View {
             c.restore();
             return;
         }
+        if (perguntaIdioma) {
+            drawLanguage(c);
+            drawFooter(c);
+            c.restore();
+            return;
+        }
         drawTopBar(c);
         drawContent(c);
         drawFooter(c);
         if (menuOpen) drawMenu(c);
         if (popup != P_NONE) drawPopup(c);
         if (kbOpen) drawKeyboard(c);
+        if (aviso != null) drawAviso(c);
         drawBigLetter(c);
         drawToast(c);
         c.restore();
@@ -1672,7 +1813,7 @@ final class LauncherView extends View {
         paint.setFakeBoldText(false);
         paint.setTextSize(19f);
         paint.setColor(text2);
-        String sub = (sys != null ? sys.label + "  ·  " : "") + "Carregando…";
+        String sub = (sys != null ? sys.label + "  ·  " : "") + L.t("Carregando…");
         c.drawText(sub, (W - paint.measureText(sub)) / 2f, 322f, paint);
     }
 
@@ -1688,8 +1829,12 @@ final class LauncherView extends View {
             x = 74f;
         }
         for (int i = 0; i < TABS.length; i++) {
-            String label = th.up(TABS[i]);
+            String label = th.up(L.t(TABS[i]));
+            // A aba selecionada fica em negrito: reserva a largura maior, para o texto não sair da borda.
             float tw = paint.measureText(label);
+            paint.setFakeBoldText(true);
+            tw = Math.max(tw, paint.measureText(label));
+            paint.setFakeBoldText(false);
             rect.set(x, 16f, x + tw + 32f, 54f);
             paint.setColor(i == tab ? accent : surface);
             shape(c, rect, 19f, 19f, paint);
@@ -1732,37 +1877,36 @@ final class LauncherView extends View {
     private void drawContent(Canvas c) {
         String title;
         String empty;
-        String modo = host.filter() != null ? "  ·  Só coleções" : "";
+        String modo = host.filter() != null ? "  ·  " + L.t("Só coleções") : "";
         switch (tab) {
             case TAB_HOME:
-                title = "Jogados recentemente";
-                empty = "Nenhum jogo jogado ainda. SELECT abre os Sistemas; R1 leva aos Favoritos e às Coleções.";
-                title = "Últimos jogados";
+                empty = L.t("Nenhum jogo jogado ainda. SELECT abre os Sistemas; R1 leva aos Favoritos e às Coleções.");
+                title = L.t("Últimos jogados");
                 break;
             case TAB_SYSTEMS:
                 if (openSystem == null) {
-                    title = "Sistemas" + modo;
+                    title = L.t("Sistemas") + modo;
                     empty = host.filter() != null
-                            ? "Nenhum jogo das coleções encontrado. START › Sistemas mostra › Todos os jogos."
-                            : "Nenhum jogo encontrado. Procurando de novo…";
+                            ? L.t("Nenhum jogo das coleções encontrado. START › Jogos › Sistemas mostra › Todos os jogos.")
+                            : L.t("Nenhum jogo encontrado. Procurando de novo…");
                 } else {
-                    title = openSystem.sys.label + "  ·  " + systemGames.size() + " jogos" + modo
-                            + (host.ordem() != 0 ? "  ·  " + ORDENS[host.ordem()] : "");
-                    empty = "Pasta vazia.";
+                    title = openSystem.sys.label + "  ·  " + L.jogos(systemGames.size()) + modo
+                            + (host.ordem() != 0 ? "  ·  " + L.t(ORDENS[host.ordem()]) : "");
+                    empty = L.t("Pasta vazia.");
                 }
                 break;
             case TAB_FAVS:
-                title = "Favoritos";
-                empty = "Nenhum favorito. Aperte Y sobre um jogo para marcar.";
+                title = L.t("Favoritos");
+                empty = L.t("Nenhum favorito. Aperte Y sobre um jogo para marcar.");
                 break;
             case TAB_COLL:
-                title = openColl != null ? openColl.name + "  ·  " + collGames.size() + " jogos" : "Coleções";
-                empty = openColl != null ? "Coleção vazia. Use R2 sobre um jogo para adicionar."
+                title = openColl != null ? openColl.name + "  ·  " + L.jogos(collGames.size()) : L.t("Coleções");
+                empty = openColl != null ? L.t("Coleção vazia. Use R2 sobre um jogo para adicionar.")
                         : "";
                 break;
             default:
-                title = "Salvos";
-                empty = "Nenhum estado salvo ainda. No jogo, SELECT + START abre o menu para salvar.";
+                title = L.t("Salvos");
+                empty = L.t("Nenhum estado salvo ainda. No jogo, SELECT + START abre o menu para salvar.");
         }
         title = th.up(title);
         paint.setTextSize(17f);
@@ -1830,15 +1974,15 @@ final class LauncherView extends View {
             if (tab == TAB_SYSTEMS && openSystem == null) {
                 Library.SystemEntry e = host.systems().get(i);
                 left = e.sys.label;
-                right = e.count + (e.count == 1 ? " jogo" : " jogos");
+                right = L.jogos(e.count);
             } else if (tab == TAB_COLL && openColl == null) {
                 if (i < collList.size()) {
                     Collection ci = collList.get(i);
                     left = ci.name;
                     fav = host.isPinned(ci);   // fixada: estrela dourada
-                    right = ci.size() + (ci.size() == 1 ? " jogo" : " jogos");
+                    right = L.jogos(ci.size());
                 } else {
-                    left = "+ Nova coleção";
+                    left = L.t("+ Nova coleção");
                     right = "";
                 }
             } else {
@@ -1917,7 +2061,7 @@ final class LauncherView extends View {
         c.drawText(ellipsize(sb.toString(), W - 64f), 32f, 502f, paint);
         if (host.isRetro(g) && RetroConfig.hasAuto(g.path)) {
             paint.setColor(accent);
-            c.drawText("Estado salvo disponível", 32f, 528f, paint);
+            c.drawText(L.t("Estado salvo disponível"), 32f, 528f, paint);
         }
     }
 
@@ -2007,14 +2151,14 @@ final class LauncherView extends View {
             paint.setTextSize(17f);
             paint.setColor(text2);
             List<Integer> sl = RetroConfig.slots(g.path);
-            c.drawText(sl.isEmpty() ? "Save automático de onde parou" : "Último save: Espaço " + sl.get(0), tx, ny + 4f, paint);
+            c.drawText(sl.isEmpty() ? L.t("Save automático de onde parou") : L.f("Último save: Espaço %d", sl.get(0)), tx, ny + 4f, paint);
             ny += 30f;
         }
         // Botões.
         boolean auto = host.isRetro(g) && RetroConfig.hasAuto(g.path);
         float by = Math.min(Math.max(ny + 16f, cy + 170f), bottom - 144f - 18f - 58f);
-        float bx = heroButton(c, tx, by, "A", auto ? "Continuar" : "Jogar", true);
-        if (shot != null) heroButton(c, bx + 14f, by, "X", "Jogar do início", false);
+        float bx = heroButton(c, tx, by, "A", auto ? L.t("Continuar") : L.t("Jogar"), true);
+        if (shot != null) heroButton(c, bx + 14f, by, "X", L.t("Jogar do início"), false);
 
         // Faixa com os recentes.
         float ss = 144f, gap = 16f, sy = bottom - ss - 18f;
@@ -2188,7 +2332,7 @@ final class LauncherView extends View {
             c.drawText(label, x0 + (bw - paint.measureText(label)) / 2f, y0 + bh / 2f, paint);
             paint.setFakeBoldText(false);
             paint.setTextSize(14f);
-            String hint = "Sem capa";
+            String hint = L.t("Sem capa");
             c.drawText(hint, x0 + (bw - paint.measureText(hint)) / 2f, y0 + bh / 2f + 28f, paint);
         }
         // Nome completo embaixo, em até duas linhas.
@@ -2219,15 +2363,15 @@ final class LauncherView extends View {
         long[] t = host.store().playTime(g.path);
         StringBuilder sb = new StringBuilder();
         sb.append(played(t));
-        if (host.isRetro(g) && RetroConfig.hasAuto(g.path)) sb.append(" · Estado salvo disponível");
+        if (host.isRetro(g) && RetroConfig.hasAuto(g.path)) sb.append(" · ").append(L.t("Estado salvo disponível"));
         return sb.toString();
     }
 
     /** "Nunca jogado", "Jogado por 1 h 05 min" ou "Já jogado" (sem datas: a hora não é confiável). */
     private static String played(long[] t) {
-        if (t == null || (t[0] == 0 && t[1] == 0)) return "Nunca jogado";
-        if (t[0] >= 60000) return "Jogado por " + SysInfo.duration(t[0]);
-        return "Já jogado";
+        if (t == null || (t[0] == 0 && t[1] == 0)) return L.t("Nunca jogado");
+        if (t[0] >= 60000) return L.f("Jogado por %s", SysInfo.duration(t[0]));
+        return L.t("Já jogado");
     }
 
 
@@ -2254,7 +2398,7 @@ final class LauncherView extends View {
             if (has && s == 0) {
                 paint.setTextSize(12f);
                 paint.setFakeBoldText(true);
-                String tag = this.th.up("Último");
+                String tag = this.th.up(L.t("Último"));
                 float tw = paint.measureText(tag) + 12f;
                 rect.set(x + 4f, y + 4f, x + 4f + tw, y + 22f);
                 paint.setColor(accent);
@@ -2274,7 +2418,7 @@ final class LauncherView extends View {
             }
             paint.setTextSize(15f);
             paint.setColor(on ? text : rowText);
-            c.drawText("Espaço " + num, x + 2f, y + th + 20f, paint);
+            c.drawText(L.f("Espaço %d", num), x + 2f, y + th + 20f, paint);
             paint.setTextSize(13f);
             paint.setColor(text2);
 
@@ -2282,7 +2426,7 @@ final class LauncherView extends View {
         if (rows > 2) {
             paint.setTextSize(13f);
             paint.setColor(text2);
-            String more = n + " saves" + (first + 2 < rows ? "  ·  ▼ mais antigos" : "") + (first > 0 ? "  ·  ▲ mais novos" : "");
+            String more = L.f("%d saves", n) + (first + 2 < rows ? "  ·  " + L.t("▼ mais antigos") : "") + (first > 0 ? "  ·  " + L.t("▲ mais novos") : "");
             c.drawText(more, x0 + 2f, y0 + 2 * (ch + 18f) + 6f, paint);
         }
     }
@@ -2317,7 +2461,11 @@ final class LauncherView extends View {
         float x = 24f;
         // No máximo 3 dicas, só as da tela atual; as outras ficam em START › Controles.
         List<String[]> hints = new ArrayList<String[]>();
-        if (kbOpen) {
+        if (perguntaIdioma) {
+            hints.add(new String[]{"A", "OK"});
+        } else if (aviso != null) {
+            hints.add(new String[]{"A", "Fechar"});
+        } else if (kbOpen) {
             hints.add(new String[]{"A", "Digitar"});
             hints.add(new String[]{"B", "Apagar"});
             hints.add(new String[]{"START", "OK"});
@@ -2333,7 +2481,7 @@ final class LauncherView extends View {
         } else if (menuOpen) {
             boolean grupo = menuSel >= G_LOOK;
             hints.add(new String[]{"A", grupo ? "Abrir" : "Escolher"});
-            if (!grupo && menuFrac(menuSel) >= 0f || menuSel == M_THEME || menuSel == M_HOMESTYLE) hints.add(new String[]{"‹ ›", "Mudar"});
+            if (!grupo && menuFrac(menuSel) >= 0f || menuSel == M_THEME || menuSel == M_LANG || menuSel == M_HOMESTYLE) hints.add(new String[]{"‹ ›", "Mudar"});
             hints.add(new String[]{"B", menuGroup >= 0 ? "Voltar" : "Fechar"});
         } else if (tab == TAB_SAVES && slotFocus) {
             hints.add(new String[]{"A", "Carregar"});
@@ -2367,6 +2515,7 @@ final class LauncherView extends View {
             else if (g != null && tab != TAB_SAVES && hints.size() < 2) hints.add(new String[]{"R2", "Opções"});
             if (hints.size() < 3) hints.add(new String[]{"START", "Menu"});
         }
+        for (String[] h : hints) h[1] = L.t(h[1]);
         // Dicas alinhadas à direita.
         float total = 0;
         for (String[] h : hints) total += pillWidth(h) + 18f;
@@ -2376,7 +2525,7 @@ final class LauncherView extends View {
         if (busy && opening == null) {
             paint.setTextSize(17f);
             paint.setColor(accent);
-            c.drawText("Abrindo…", x + 24f, cy + 6f, paint);
+            c.drawText(L.t("Abrindo…"), x + 24f, cy + 6f, paint);
         }
     }
 
@@ -2465,9 +2614,9 @@ final class LauncherView extends View {
         paint.setTextSize(19f);
         paint.setFakeBoldText(true);
         paint.setColor(th.id == Theme.NEON ? accent : text);
-        String mt = th.id == Theme.NEON ? "DIAGNÓSTICO" : orbe ? "Central rápida" : th.id == Theme.LUME ? "Acampamento" : "Menu";
+        String mt = th.id == Theme.NEON ? L.t("DIAGNÓSTICO") : orbe ? L.t("Central rápida") : th.id == Theme.LUME ? L.t("Acampamento") : L.t("Menu");
         // No submenu, o título mostra o caminho: "Menu › Aparência".
-        if (menuGroup >= 0) mt = th.up(mt + "  ›  " + GROUP_NAMES[menuGroup]);
+        if (menuGroup >= 0) mt = th.up(mt + "  ›  " + L.t(GROUP_NAMES[menuGroup]));
         c.drawText(mt, x0 + 28f, y0 + 40f, paint);
         paint.setFakeBoldText(false);
         if (th.id == Theme.NEON && battery >= 0) {
@@ -2487,7 +2636,7 @@ final class LauncherView extends View {
             paint.setFakeBoldText(false);
             paint.setTextSize(15f);
             paint.setColor(text2);
-            String bt = battery >= 0 ? (charging ? "Carregando" : "Bateria") : "";
+            String bt = battery >= 0 ? (charging ? L.t("Carregando") : L.t("Bateria")) : "";
             c.drawText(bt, x0 + cw - 28f - paint.measureText(bt), y0 + 82f, paint);
         }
         float y = y0 + head - 12f;
@@ -2559,7 +2708,7 @@ final class LauncherView extends View {
         switch (i) {
             case M_BRIGHT: return String.valueOf(host.brightness());
             case M_VOLUME: return String.valueOf(host.volume());
-            default: return host.apagarMin() == 0 ? "Nunca" : host.apagarMin() + " min";
+            default: return host.apagarMin() == 0 ? L.t("Nunca") : host.apagarMin() + " min";
         }
     }
 
@@ -2603,7 +2752,7 @@ final class LauncherView extends View {
             }
             String label = popItems.get(k);
             boolean warn = on && popActs.get(k) == A_DELETE && popConfirming();
-            if (warn) label = "Aperte A de novo para apagar";
+            if (warn) label = L.t("Aperte A de novo para apagar");
             paint.setTextSize(19f);
             paint.setColor(warn ? 0xFFD9605B : (on ? text : rowText));
             c.drawText(ellipsize(label, cw - 64f), x0 + 32f, y + 26f, paint);
@@ -2650,7 +2799,7 @@ final class LauncherView extends View {
                 rect.set(x + 3f, y + 3f, x + kw - 3f, y + kh - 3f);
                 paint.setColor(on ? accent : surface);
                 shape(c, rect, 8f, 8f, paint);
-                String k = String.valueOf(KB_ROWS[r].charAt(col));
+                String k = String.valueOf(kbRowKeys(r).charAt(col));
                 if (kbUpper) k = k.toUpperCase(br);
                 paint.setTextSize(22f);
                 paint.setColor(on ? onAccent : text);
@@ -2664,8 +2813,7 @@ final class LauncherView extends View {
             rect.set(x + 3f, ay + 3f, x + aw - 3f, ay + kh - 3f);
             paint.setColor(on ? accent : surface);
             shape(c, rect, 8f, 8f, paint);
-            String k = KB_ACTIONS[a];
-            if (a == 0 && kbUpper) k = "Minúsculas";
+            String k = L.t(a == 0 && kbUpper ? "Minúsculas" : KB_ACTIONS[a]);
             paint.setTextSize(18f);
             paint.setColor(on ? onAccent : text);
             c.drawText(k, x + (aw - paint.measureText(k)) / 2f, ay + 32f, paint);
@@ -2720,22 +2868,22 @@ final class LauncherView extends View {
         paint.setTextSize(19f);
         paint.setFakeBoldText(true);
         paint.setColor(text);
-        c.drawText("Controles", x0 + 28f, y0 + 40f, paint);
+        c.drawText(L.t("Controles"), x0 + 28f, y0 + 40f, paint);
         float y = y0 + 74f;
         for (String[] l : rows) {
             if (l[0].equals("#")) {
                 paint.setTextSize(15f);
                 paint.setFakeBoldText(true);
                 paint.setColor(accent);
-                c.drawText(l[1].toUpperCase(Locale.getDefault()), x0 + 28f, y, paint);
+                c.drawText(L.t(l[1]).toUpperCase(L.locale()), x0 + 28f, y, paint);
             } else {
                 paint.setFakeBoldText(true);
                 paint.setTextSize(16f);
                 paint.setColor(text);
-                c.drawText(l[0], x0 + 28f, y, paint);
+                c.drawText(L.t(l[0]), x0 + 28f, y, paint);
                 paint.setFakeBoldText(false);
                 paint.setColor(text2);
-                c.drawText(ellipsize(l[1], cw - 270f), x0 + 240f, y, paint);
+                c.drawText(ellipsize(L.t(l[1]), cw - 270f), x0 + 240f, y, paint);
             }
             paint.setFakeBoldText(false);
             y += rowH;
@@ -2751,7 +2899,7 @@ final class LauncherView extends View {
         paint.setTextSize(19f);
         paint.setFakeBoldText(true);
         paint.setColor(text);
-        c.drawText("Informações do sistema", x0 + 28f, y0 + 40f, paint);
+        c.drawText(L.t("Informações do sistema"), x0 + 28f, y0 + 40f, paint);
         paint.setFakeBoldText(false);
         float y = y0 + 76f;
         for (String[] l : info) {

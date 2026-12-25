@@ -14,7 +14,7 @@ Um launcher novo para o console portátil **M27** (vendido também como SJGAM), 
 
 ### Telas
 
-Telas da versão 0.13.0, no tema Clássico escuro. Capturas apenas ilustrativas; o projeto não inclui capas nem jogos.
+Versão atual: 0.14.0. As telas abaixo são da 0.13.0, no tema Clássico escuro, e o visual é o mesmo. Capturas apenas ilustrativas; o projeto não inclui capas nem jogos.
 
 | Início | Sistemas |
 |---|---|
@@ -31,6 +31,7 @@ Telas da versão 0.13.0, no tema Clássico escuro. Capturas apenas ilustrativas;
 - Cada save vai para um espaço novo, com aviso na tela; carregar pega o mais recente; a aba Salvos mostra todos com foto
 - Proporção original de cada console, ocupando a altura toda da tela, sem esticar
 - Temas: Clássico (escuro e claro), NEON//M27, LUME e ORBE
+- Interface em português, inglês e espanhol, a partir da 0.14.0: o launcher pergunta o idioma na primeira vez que abre, e dá para trocar em START > Sistema > Idioma
 - Menu START em submenus: brilho, volume, tema, apagar a tela parado, LEDs dos analógicos, controles, reiniciar e desligar
 - ADB por USB; transferência de arquivos (MTP) com um passo extra, veja [tools/mtp/LEIA-ME.md](tools/mtp/LEIA-ME.md)
 
@@ -130,7 +131,7 @@ A new launcher for the **M27** handheld (also sold as SJGAM), replacing the stoc
 
 ### Screenshots
 
-Version 0.13.0, Classic dark theme (the interface is in Portuguese). Screenshots are for illustration only; the project does not include box art or games.
+Current version: 0.14.0. The screens below are from 0.13.0, Classic dark theme, shown in Portuguese; the look is the same. Screenshots are for illustration only; the project does not include box art or games.
 
 | Home | Systems |
 |---|---|
@@ -147,6 +148,7 @@ Version 0.13.0, Classic dark theme (the interface is in Portuguese). Screenshots
 - Every save goes to a new slot with an on-screen notice; load picks the newest; the Saves tab shows them all with pictures
 - Original aspect ratio per console, full screen height, no stretching
 - Themes: Classic (dark and light), NEON//M27, LUME and ORBE
+- Interface in Portuguese, English and Spanish, since 0.14.0: the launcher asks for the language the first time it opens, and you can change it in START > System > Language
 - START menu with submenus: brightness, volume, theme, screen timeout, stick LEDs, controls, restart and power off
 - USB ADB; file transfer (MTP) needs an extra step, see [tools/mtp/LEIA-ME.md](tools/mtp/LEIA-ME.md) (in Portuguese)
 

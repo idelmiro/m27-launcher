@@ -115,7 +115,7 @@ final class Theme {
     }
 
     String up(String s) {
-        return upper ? s.toUpperCase(java.util.Locale.getDefault()) : s;
+        return upper ? s.toUpperCase(L.locale()) : s;
     }
 
     /** Contorno de um painel conforme o tema. */
